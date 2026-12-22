@@ -5,7 +5,8 @@ import logging
 from collections.abc import AsyncGenerator, Callable
 from typing import Any, ClassVar, Optional
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from jsonschema import ValidationError, validate
+from pydantic import BaseModel, Field, TypeAdapter
 
 from ..exceptions import ToolError
 
@@ -209,7 +210,6 @@ class Tool:
 
     metadata: ClassVar[ToolMetadata]
     _dependencies_checked: bool = False
-    _validation_cache: dict[str, Any] = {}
 
     def __init__(self, *, context: ToolContext | None = None) -> None:
         """Initialize tool with optional context."""
@@ -262,11 +262,7 @@ class Tool:
             return
 
         try:
-            # Cache the validation model for performance
-            model = self._get_validation_model(
-                "input", self.metadata.validation.input_schema
-            )
-            model(**args)
+            validate(args, self.metadata.validation.input_schema)
         except ValidationError as e:
             if self.metadata.validation.strict:
                 raise ToolError(
@@ -283,14 +279,7 @@ class Tool:
             return
 
         try:
-            model = self._get_validation_model(
-                "output", self.metadata.validation.output_schema
-            )
-            if isinstance(result, (list, tuple)):
-                for item in result:
-                    model(**item if isinstance(item, dict) else {"value": item})
-            else:
-                model(**result if isinstance(result, dict) else {"value": result})
+            validate(result, self.metadata.validation.output_schema)
         except ValidationError as e:
             if self.metadata.validation.strict:
                 raise ToolError(
@@ -299,19 +288,6 @@ class Tool:
                 ) from e
             else:
                 self.context.warning(f"Output validation warning: {str(e)}")
-
-    def _get_validation_model(
-        self, key: str, schema: dict[str, Any]
-    ) -> type[BaseModel]:
-        """Get or create a Pydantic model for validation."""
-        cache_key = f"{self.metadata.name}:{key}"
-        if cache_key not in self._validation_cache:
-            self._validation_cache[cache_key] = type(
-                f"{self.metadata.name.title()}{key.title()}Model",
-                (BaseModel,),
-                {"__annotations__": schema.get("properties", {})},
-            )
-        return self._validation_cache[cache_key]
 
     async def execute(self, args: dict[str, Any]) -> Any:
         """Execute the tool with the given arguments.

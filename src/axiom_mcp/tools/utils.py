@@ -17,8 +17,9 @@ try:
 except ImportError:
     aiofiles = None  # type: ignore
 
+from jsonschema import ValidationError, validate
 from opentelemetry import trace  # type: ignore
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from ..exceptions import ToolError
 from .base import Tool, ToolMetadata
@@ -35,15 +36,9 @@ RT = TypeVar("RT", bound=Awaitable[Any])
 def validate_schema(schema: dict[str, Any], data: Any) -> None:
     """Validate data against a JSON schema."""
     try:
-        if isinstance(schema, dict):
-            # Create a dynamic Pydantic model for validation
-            model = type("DynamicModel", (BaseModel,), {"__annotations__": schema})
-            if isinstance(data, dict):
-                model(**data)
-            else:
-                model(value=data)
+        validate(data, schema)
     except ValidationError as e:
-        raise ToolError(f"Schema validation failed: {str(e)}") from e
+        raise ToolError(f"Schema validation failed: {e}") from e
 
 
 async def ensure_async_wrapper(
