@@ -77,3 +77,26 @@ async def test_decorated_tool_accepts_variable_keyword_arguments() -> None:
     result = await server.call_tool("join", {"first": "a", "second": "b"})
 
     assert result[0].text == "a-b"
+
+
+@pytest.mark.parametrize(
+    ("settings", "expected_calls"),
+    [({}, 2), ({"cache_tool_results": True}, 1)],
+    ids=["off by default", "enabled"],
+)
+async def test_repeated_calls_are_cached_only_when_enabled(
+    settings: dict, expected_calls: int, request: pytest.FixtureRequest
+) -> None:
+    server = AxiomMCP(request.node.name, **settings)
+    calls = []
+
+    @server.tool()
+    def send(message: str) -> str:
+        calls.append(message)
+        return "sent"
+
+    await server.list_tools()
+    await server.call_tool("send", {"message": "hi"})
+    await server.call_tool("send", {"message": "hi"})
+
+    assert len(calls) == expected_calls

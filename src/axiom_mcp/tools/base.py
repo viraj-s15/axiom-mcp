@@ -149,7 +149,7 @@ class ToolContext(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     dry_run: bool = False
-    cache_enabled: bool = True
+    cache_enabled: bool = False
     timeout: float | None = None
     validation_enabled: bool = True
     state: dict[str, Any] = Field(default_factory=dict)

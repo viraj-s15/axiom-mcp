@@ -1,4 +1,4 @@
-"""FastMCP - A more ergonomic interface for MCP servers."""
+"""Axiom MCP server."""
 
 from axiom_mcp.resources.advanced_types import TemplateResource
 from mcp.types import (
@@ -78,7 +78,7 @@ R_PromptResponse = TypeVar("R_PromptResponse", bound=PromptResponse)
 
 
 class Settings(BaseSettings):
-    """FastMCP server settings."""
+    """Axiom MCP server settings."""
 
     # Server settings
     debug: bool = False
@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     production_mode: bool = False
     optimize_memory: bool = False
     gc_interval: int = 300  # Garbage collection interval in seconds
+    cache_tool_results: bool = False
     max_cached_items: int = 1000
     request_timeout: int = 30
 
@@ -105,7 +106,7 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_prefix="FASTMCP_",
+        env_prefix="AXIOM_MCP_",
         env_file=".env",
         extra="ignore",
     )
@@ -545,7 +546,9 @@ class AxiomMCP:
     ) -> Sequence[TextContent | ImageContent | EmbeddedResource]:
         """Call a tool by name with arguments."""
         tool_context = ToolContext(
-            dry_run=False, cache_enabled=True, validation_enabled=True
+            dry_run=False,
+            cache_enabled=self.settings.cache_tool_results,
+            validation_enabled=True,
         )
         result = await self._tool_manager.execute_tool(
             name, arguments, context=tool_context

@@ -116,9 +116,8 @@ Metrics are stored in the `logs/tools.log` file by default and include:
 
 1. **Cache Control**:
 ```python
-# Disable caching for specific execution
-tool_context = ToolContext(cache_enabled=False)
-tool = MyTool(context=tool_context)
+# Caching is off by default. Turn it on only if repeated calls are safe to skip.
+mcp = AxiomMCP("MyServer", cache_tool_results=True)
 ```
 
 2. **Execution Timeout**:

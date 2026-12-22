@@ -175,10 +175,11 @@ async def test_tool_caching(tool_manager, cacheable_tool):
     tool_cls._execution_count = 0
 
     args = {"input": "test_data"}
-    result1 = await tool_manager.execute_tool("cacheable_tool", args)
+    context = ToolContext(cache_enabled=True)
+    result1 = await tool_manager.execute_tool("cacheable_tool", args, context)
     assert result1["execution_count"] == 1
 
-    result2 = await tool_manager.execute_tool("cacheable_tool", args)
+    result2 = await tool_manager.execute_tool("cacheable_tool", args, context)
     assert result2["execution_count"] == 1  # Should be same as first execution
     assert result1 == result2
 
