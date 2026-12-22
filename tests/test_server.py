@@ -1,6 +1,9 @@
 """Tests for the AxiomMCP server."""
 
+import pytest
+
 from axiom_mcp import AxiomMCP
+from axiom_mcp.exceptions import ToolError
 
 
 async def test_each_decorated_tool_runs_its_own_function() -> None:
@@ -21,3 +24,56 @@ async def test_each_decorated_tool_runs_its_own_function() -> None:
     assert [tool.name for tool in tools] == ["add", "multiply"]
     assert added[0].text == "7"
     assert multiplied[0].text == "12"
+
+
+async def test_decorated_tool_describes_its_arguments() -> None:
+    server = AxiomMCP("tool-schema")
+
+    @server.tool()
+    def search(query: str, tags: list[str], limit: int = 10) -> str:
+        return query
+
+    [tool] = await server.list_tools()
+    properties = tool.inputSchema["properties"]
+
+    assert tool.inputSchema["type"] == "object"
+    assert tool.inputSchema["required"] == ["query", "tags"]
+    assert properties["query"]["type"] == "string"
+    assert properties["tags"]["items"] == {"type": "string"}
+    assert properties["limit"]["type"] == "integer"
+    assert properties["limit"]["default"] == 10
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{}, {"count": "three"}, {"count": 3, "unknown": True}],
+    ids=["missing", "wrong type", "unknown"],
+)
+async def test_decorated_tool_rejects_invalid_arguments(
+    arguments: dict, request: pytest.FixtureRequest
+) -> None:
+    server = AxiomMCP(request.node.name)
+    calls = []
+
+    @server.tool()
+    def record(count: int) -> None:
+        calls.append(count)
+
+    await server.list_tools()
+
+    with pytest.raises(ToolError, match="Invalid tool input"):
+        await server.call_tool("record", arguments)
+    assert calls == []
+
+
+async def test_decorated_tool_accepts_variable_keyword_arguments() -> None:
+    server = AxiomMCP("tool-kwargs")
+
+    @server.tool()
+    def join(**parts: str) -> str:
+        return "-".join(parts.values())
+
+    await server.list_tools()
+    result = await server.call_tool("join", {"first": "a", "second": "b"})
+
+    assert result[0].text == "a-b"

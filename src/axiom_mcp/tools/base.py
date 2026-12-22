@@ -1,12 +1,11 @@
 """Base classes and types for tool management."""
 
 import asyncio
-import inspect
 import logging
 from collections.abc import AsyncGenerator, Callable
 from typing import Any, ClassVar, Optional
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from ..exceptions import ToolError
 
@@ -382,42 +381,8 @@ class Tool:
         if description is None:
             description = fn.__doc__ or ""
 
-        # Create input schema from function signature
-        sig = inspect.signature(fn)
-        type_hints = inspect.get_annotations(fn, eval_str=True)
-
-        properties = {}
-        required = []
-        for param_name, param in sig.parameters.items():
-            if param.kind in (
-                inspect.Parameter.VAR_POSITIONAL,
-                inspect.Parameter.VAR_KEYWORD,
-            ):
-                continue
-
-            param_type = type_hints.get(param_name, Any)
-            type_info = cls._type_to_schema(param_type)
-
-            properties[param_name] = type_info
-            if param.default == inspect.Parameter.empty:
-                required.append(param_name)
-
-        input_schema = {
-            "type": "object",
-            "properties": properties,
-            "required": required,
-        }
-
-        # Create output schema from return annotation
-        return_type = type_hints.get("return", Any)
-        output_schema = cls._type_to_schema(return_type)
-
-        # Create validation if not provided
         if validation is None:
-            validation = ToolValidation(
-                input_schema=input_schema,
-                output_schema=output_schema,
-            )
+            validation = ToolValidation(input_schema=TypeAdapter(fn).json_schema())
 
         # Create the new tool class
         class FunctionTool(cls):
@@ -431,49 +396,8 @@ class Tool:
             )
 
             async def execute(self, args: dict[str, Any]) -> Any:
-                # Convert args to match function signature
-                kwargs = {name: args[name] for name in sig.parameters if name in args}
-
-                # Call function and handle async/sync
                 if asyncio.iscoroutinefunction(fn):
-                    return await fn(**kwargs)
-                return fn(**kwargs)
+                    return await fn(**args)
+                return fn(**args)
 
         return FunctionTool
-
-    @staticmethod
-    def _type_to_schema(type_hint: Any) -> dict[str, Any]:
-        """Convert a type hint to JSON Schema."""
-        # Handle basic types
-        if isinstance(type_hint, str):
-            return {"type": "string"}
-        if isinstance(type_hint, int):
-            return {"type": "integer"}
-        if isinstance(type_hint, float):
-            return {"type": "number"}
-        if isinstance(type_hint, bool):
-            return {"type": "boolean"}
-        if isinstance(type_hint, list):
-            return {"type": "array"}
-        if isinstance(type_hint, dict):
-            return {"type": "object"}
-
-        # Handle optional types
-        origin = getattr(type_hint, "__origin__", None)
-        if origin is not None:
-            if isinstance(origin, list):
-                item_type = type_hint.__args__[0]
-                return {
-                    "type": "array",
-                    "items": Tool._type_to_schema(item_type),
-                }
-            if isinstance(origin, dict):
-                key_type, value_type = type_hint.__args__
-                if isinstance(key_type, str):
-                    return {
-                        "type": "object",
-                        "additionalProperties": Tool._type_to_schema(value_type),
-                    }
-
-        # Default to any
-        return {}

@@ -45,7 +45,7 @@ from axiom_mcp.prompts import Prompt, PromptManager, PromptResponse
 from axiom_mcp.resources import FunctionResource, Resource, ResourceManager
 from axiom_mcp.resources.base import ResourceType
 from axiom_mcp.tools import ToolManager
-from axiom_mcp.tools.base import Tool, ToolContext, ToolMetadata
+from axiom_mcp.tools.base import Tool, ToolContext
 from axiom_mcp.utilities.logging import configure_logging, get_logger
 from axiom_mcp.utilities.types import Image
 from starlette.middleware.cors import CORSMiddleware  # Add CORS middleware import
@@ -389,7 +389,7 @@ class AxiomMCP:
         """Process and register pending tools."""
         for fn, name, description in self._pending_tools:
             self._tool_manager.register_tool(
-                _build_function_tool(fn, name, description)
+                Tool.from_function(fn, name=name, description=description)
             )
 
     async def _process_pending_resources(self) -> None:
@@ -654,25 +654,6 @@ class AxiomMCP:
         except Exception as e:
             logger.error(f"Error getting prompt {name}: {e}")
             raise ValueError(str(e))
-
-
-def _build_function_tool(
-    fn: Callable[..., Any], name: str | None, description: str | None
-) -> type[Tool]:
-    """Create a tool class that calls the given function."""
-
-    class FunctionTool(Tool):
-        metadata = ToolMetadata(
-            name=name or fn.__name__,
-            description=description or fn.__doc__ or "",
-        )
-
-        async def execute(self, args: dict[str, Any]) -> Any:
-            if asyncio.iscoroutinefunction(fn):
-                return await fn(**args)
-            return fn(**args)
-
-    return FunctionTool
 
 
 def _convert_to_content(
