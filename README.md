@@ -4,11 +4,6 @@
 
 🚀  Robust and Dev friendly MCP framework 
 
-## NOTE
-
-This will be oss very soon, working on docs + other misc stuff, if you want
-to contribute, send me an email.
-
 ## Installation
 
 Using uv (recommended):
