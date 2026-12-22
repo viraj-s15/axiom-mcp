@@ -388,25 +388,9 @@ class AxiomMCP:
     def _process_pending_tools(self) -> None:
         """Process and register pending tools."""
         for fn, name, description in self._pending_tools:
-            tool_name = name or fn.__name__
-
-            class FunctionTool(Tool):
-                metadata = ToolMetadata(
-                    name=tool_name,
-                    description=description or fn.__doc__ or "",
-                    version="1.0.0",
-                    author=None,  # Optional parameter
-                    tags=[],  # Empty list by default
-                    dependencies=[],  # Empty list by default
-                    validation=None,  # Optional parameter
-                )
-
-                async def execute(self, args: dict[str, Any]) -> Any:
-                    if asyncio.iscoroutinefunction(fn):
-                        return await fn(**args)
-                    return fn(**args)
-
-            self._tool_manager.register_tool(FunctionTool)
+            self._tool_manager.register_tool(
+                _build_function_tool(fn, name, description)
+            )
 
     async def _process_pending_resources(self) -> None:
         """Process and register pending resources."""
@@ -670,6 +654,25 @@ class AxiomMCP:
         except Exception as e:
             logger.error(f"Error getting prompt {name}: {e}")
             raise ValueError(str(e))
+
+
+def _build_function_tool(
+    fn: Callable[..., Any], name: str | None, description: str | None
+) -> type[Tool]:
+    """Create a tool class that calls the given function."""
+
+    class FunctionTool(Tool):
+        metadata = ToolMetadata(
+            name=name or fn.__name__,
+            description=description or fn.__doc__ or "",
+        )
+
+        async def execute(self, args: dict[str, Any]) -> Any:
+            if asyncio.iscoroutinefunction(fn):
+                return await fn(**args)
+            return fn(**args)
+
+    return FunctionTool
 
 
 def _convert_to_content(

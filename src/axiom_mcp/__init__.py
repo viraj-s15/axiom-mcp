@@ -1,6 +1,8 @@
 """Axiom MCP - Model Context Protocol implementation."""
 
-__version__ = "0.1.0"
+from importlib.metadata import version
+
+__version__ = version("axiom-mcp")
 
 from .server import AxiomMCP
 from .cli import app as cli_app

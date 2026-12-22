@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, TypeAlias
 
 from mcp.types import EmbeddedResource, ImageContent
 from mcp.types import TextContent as MCPTextContent
@@ -17,8 +17,7 @@ from axiom_mcp.exceptions import (
     LambdaNameError,
 )
 
-# Define ContentType using type
-type ContentType = (
+ContentType: TypeAlias = (
     str | dict[str, Any] | MCPTextContent | ImageContent | EmbeddedResource
 )
 
