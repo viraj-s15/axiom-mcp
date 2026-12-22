@@ -100,3 +100,20 @@ async def test_repeated_calls_are_cached_only_when_enabled(
     await server.call_tool("send", {"message": "hi"})
 
     assert len(calls) == expected_calls
+
+
+async def test_logs_stay_out_of_stdio_messages(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server = AxiomMCP("stdio-logs")
+
+    @server.tool()
+    def ping() -> str:
+        return "pong"
+
+    await server.list_tools()
+    await server.call_tool("ping", {})
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert '"tool": "ping"' in captured.err
